@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 硬件价格走势（双Y轴 + 指数化）</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0f1419;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 1080px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 650;
+      color: #f0f6fc;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #8b949e;
+    }
+    .chart-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 18px 14px 12px;
+      margin-bottom: 18px;
+    }
+    .chart-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #c9d1d9;
+      margin: 0 0 10px 6px;
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 430px;
+    }
+    .chart-wrap.small {
+      height: 330px;
+    }
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin: 12px 0 0 6px;
+      font-size: 13px;
+      color: #b1bac4;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.ssd { background: #f0883e; }
+    .dot.ram { background: #58a6ff; }
+    .dot.gpu { background: #bc8cff; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .info-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .info-card .name {
+      font-size: 12px;
+      color: #8b949e;
+      margin-bottom: 8px;
+    }
+    .info-card .price {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f0f6fc;
+      margin-bottom: 6px;
+    }
+    .info-card .meta {
+      font-size: 12px;
+      line-height: 1.6;
+      color: #8b949e;
+    }
+    .info-card .meta strong { color: #c9d1d9; }
+    .note {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #21262d;
+      font-size: 12px;
+      line-height: 1.8;
+      color: #8b949e;
+    }
+    .note strong { color: #c9d1d9; }
+    @media (max-width: 720px) {
+      body { padding: 14px; }
+      .chart-wrap { height: 360px; }
+      .chart-wrap.small { height: 300px; }
+      .info-grid { grid-template-columns: 1fr; }
+      h1 { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>2026 硬件价格走势（统计优化版）</h1>
+    <div class="subtitle">
+      512G 固态硬盘 · DDR4 16G 内存条 · RTX 5070 显卡<br />
+      主图：双 Y 轴保留真实价格；副图：基期指数化（2026年3月初 = 100）比较相对涨跌
+    </div>
+
+    <!-- 主图：双Y轴 -->
+    <div class="chart-card">
+      <div class="chart-title">真实价格（左轴：RTX 5070；右轴：固态 / 内存）</div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot gpu"></span> RTX 5070（左轴，元）</div>
+        <div class="legend-item"><span class="dot ssd"></span> 512G 固态（右轴，元）</div>
+        <div class="legend-item"><span class="dot ram"></span> DDR4 16G 内存（右轴，元）</div>
+      </div>
+    </div>
+
+    <!-- 副图：指数化 -->
+    <div class="chart-card">
+      <div class="chart-title">基期指数化（2026年3月初 = 100）</div>
+      <div class="chart-wrap small">
+        <canvas id="indexChart"></canvas>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="name">512G 固态硬盘</div>
+        <div class="price">¥200</div>
+        <div class="meta">
+          现价：<strong>200 元</strong><br />
+          区间峰值：约 <strong>620 元</strong><br />
+          状态：已基本回到涨价前水平
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="name">DDR4 16G 内存条</div>
+        <div class="price">¥308</div>
+        <div class="meta">
+          现价：<strong>308 元</strong><br />
+          区间峰值：约 <strong>800 元</strong><br />
+          状态：渠道去库存加速，跌幅超六成
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="name">RTX 5070 显卡</div>
+        <div class="price">¥6399</div>
+        <div class="meta">
+          现价：<strong>6399 元</strong><br />
+          区间峰值：约 <strong>9000 元</strong><br />
+          状态：溢价回落，但仍高于 4599 元首发价
+        </div>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>统计处理说明：</strong>由于 RTX 5070 与固态/内存价格量级差异大，直接用同一 Y 轴会压缩低量级序列。<br />
+      主图采用<strong>双 Y 轴</strong>：左轴给显卡，右轴给固态和内存；副图采用<strong>基期指数化</strong>，把三条序列统一到“3月初=100”的相对尺度。<br />
+      <strong>现价对照（2026.12.27）：</strong>512G 固态 <strong>200 元</strong> ｜ DDR4 16G 内存 <strong>308 元</strong> ｜ RTX 5070 <strong>6399 元</strong>
+    </div>
+  </div>
+
+  <script>
+    const labels = [
+      '3月初',
+      '4月',
+      '7月',
+      '10月',
+      '11月中',
+      '12月24日',
+      '12月27日'
+    ];
+
+    const ssdData = [220, 250, 420, 600, 620, 220, 200];
+    const ramData = [800, 800, 650, 650, 600, 470, 308];
+    const gpuData = [4599, 4599, 7500, 9000, 6574, 6450, 6399];
+
+    // 主图：双Y轴
+    const mainCtx = document.getElementById('mainChart').getContext('2d');
+    new Chart(mainCtx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'RTX 5070（元）',
+            data: gpuData,
+            yAxisID: 'y',
+            borderColor: '#bc8cff',
+            backgroundColor: 'rgba(188,140,255,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#bc8cff',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          },
+          {
+            label: '512G 固态（元）',
+            data: ssdData,
+            yAxisID: 'y1',
+            borderColor: '#f0883e',
+            backgroundColor: 'rgba(240,136,62,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#f0883e',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          },
+          {
+            label: 'DDR4 16G 内存（元）',
+            data: ramData,
+            yAxisID: 'y1',
+            borderColor: '#58a6ff',
+            backgroundColor: 'rgba(88,166,255,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#58a6ff',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1c2128',
+            borderColor: '#30363d',
+            borderWidth: 1,
+            titleColor: '#f0f6fc',
+            bodyColor: '#c9d1d9',
+            padding: 12,
+            callbacks: {
+              label: function(context) {
+                return context.dataset.label + ': ¥' + context.parsed.y;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#21262d', drawBorder: false },
+            ticks: { color: '#8b949e', font: { size: 12 } }
+          },
+          y: {
+            position: 'left',
+            beginAtZero: true,
+            grid: { color: '#21262d', drawBorder: false },
+            ticks: {
+              color: '#8b949e',
+              font: { size: 12 },
+              callback: function(value) { return '¥' + value; }
+            },
+            title: {
+              display: true,
+              text: 'RTX 5070（元）',
+              color: '#bc8cff',
+              font: { size: 12 }
+            }
+          },
+          y1: {
+            position: 'right',
+            beginAtZero: true,
+            suggestedMax: 900,
+            grid: { drawOnChartArea: false },
+            ticks: {
+              color: '#8b949e',
+              font: { size: 12 },
+              callback: function(value) { return '¥' + value; }
+            },
+            title: {
+              display: true,
+              text: '固态 / 内存（元）',
+              color: '#f0883e',
+              font: { size: 12 }
+            }
+          }
+        }
+      }
+    });
+
+    // 指数化：以各自3月初为100
+    function normalize(data) {
+      const base = data[0];
+      return data.map(function(v) {
+        return +(v / base * 100).toFixed(1);
+      });
+    }
+
+    const ssdIndex = normalize(ssdData);
+    const ramIndex = normalize(ramData);
+    const gpuIndex = normalize(gpuData);
+
+    const indexCtx = document.getElementById('indexChart').getContext('2d');
+    new Chart(indexCtx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: '512G 固态指数',
+            data: ssdIndex,
+            borderColor: '#f0883e',
+            backgroundColor: 'rgba(240,136,62,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#f0883e',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          },
+          {
+            label: 'DDR4 16G 内存指数',
+            data: ramIndex,
+            borderColor: '#58a6ff',
+            backgroundColor: 'rgba(88,166,255,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#58a6ff',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          },
+          {
+            label: 'RTX 5070 指数',
+            data: gpuIndex,
+            borderColor: '#bc8cff',
+            backgroundColor: 'rgba(188,140,255,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#bc8cff',
+            pointBorderColor: '#0f1419',
+            tension: 0.35,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            labels: {
+              color: '#b1bac4',
+              boxWidth: 12,
+              font: { size: 12 }
+            }
+          },
+          tooltip: {
+            backgroundColor: '#1c2128',
+            borderColor: '#30363d',
+            borderWidth: 1,
+            titleColor: '#f0f6fc',
+            bodyColor: '#c9d1d9',
+            padding: 12,
+            callbacks: {
+              label: function(context) {
+                return context.dataset.label + ': ' + context.parsed.y + '（基期=100）';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#21262d', drawBorder: false },
+            ticks: { color: '#8b949e', font: { size: 12 } }
+          },
+          y: {
+            beginAtZero: true,
+            suggestedMax: 300,
+            grid: { color: '#21262d', drawBorder: false },
+            ticks: {
+              color: '#8b949e',
+              font: { size: 12 },
+              callback: function(value) { return value; }
+            },
+            title: {
+              display: true,
+              text: '指数（2026年3月初 = 100）',
+              color: '#8b949e',
+              font: { size: 12 }
+            }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
